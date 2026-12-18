@@ -66,7 +66,7 @@ static void bb_flip(FemuCtrl *n, NvmeCmd *cmd)
         femu_log("%s,Log print [Disabled]!\n", n->devname);
         break;
     case FEMU_PRINT_FTL_STATS:
-        ftl_print_stats("SNAPSHOT");
+        ftl_print_stats(ssd, "SNAPSHOT");
         break;
     default:
         printf("FEMU:%s,Not implemented flip cmd (%lu)\n", n->devname, cdw10);
