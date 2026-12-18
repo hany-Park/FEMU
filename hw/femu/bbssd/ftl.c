@@ -1,4 +1,5 @@
 #include "ftl.h"
+#include <math.h>
 
 //#define FEMU_DEBUG_FTL
 
@@ -9,7 +10,34 @@ static uint64_t stat_gc_write_pages   = 0;
 static uint64_t stat_gc_count         = 0;
 static uint64_t stat_erase_count      = 0;
 
-void ftl_print_stats(const char *title)
+static void ftl_print_ec_stats(struct ssd *ssd)
+{
+    struct line_mgmt *lm = &ssd->lm;
+    int ec_min = lm->lines[0].ec;
+    int ec_max = lm->lines[0].ec;
+    double sum = 0, sq_sum = 0;
+
+    for(int i = 0; i < lm->tt_lines; i++) {
+        int ec = lm->lines[i].ec;
+        if (ec < ec_min)
+            ec_min = ec;
+        if (ec > ec_max)
+            ec_max = ec;
+        sum += ec;
+        sq_sum += (double)ec * ec;
+    }
+
+    double mean = sum / lm->tt_lines;
+    double var = sq_sum / lm->tt_lines - mean * mean;   /* E[x^2] - E[x]^2 */
+    double std = var > 0 ? sqrt(var) : 0;
+
+    ftl_log("ec_min           : %d\n", ec_min);
+    ftl_log("ec_max           : %d\n", ec_max);
+    ftl_log("ec_mean          : %.4f\n", mean);
+    ftl_log("ec_std           : %.4f\n", std);
+}
+
+void ftl_print_stats(struct ssd *ssd, const char *title)
 {
     double waf = stat_host_write_pages ?
         (double)(stat_host_write_pages + stat_gc_write_pages) / stat_host_write_pages : 0.0;
@@ -19,6 +47,7 @@ void ftl_print_stats(const char *title)
     ftl_log("gc_count         : %lu\n", stat_gc_count);
     ftl_log("erase_count      : %lu\n", stat_erase_count);
     ftl_log("WAF              : %.4f\n", waf);
+    ftl_print_ec_stats(ssd);
 }
 
 // ============================
@@ -124,6 +153,7 @@ static void ssd_init_lines(struct ssd *ssd)
         line->id = i;
         line->ipc = 0;
         line->vpc = 0;
+        line->ec = 0;
         line->pos = 0;
         /* initialize all the lines as free lines */
         QTAILQ_INSERT_TAIL(&lm->free_line_list, line, entry);
@@ -738,6 +768,7 @@ static void mark_line_free(struct ssd *ssd, struct ppa *ppa)
     struct line *line = get_line(ssd, ppa);
     line->ipc = 0;
     line->vpc = 0;
+    line->ec++;
     /* move this line to free line list */
     QTAILQ_INSERT_TAIL(&lm->free_line_list, line, entry);
     lm->free_line_cnt++;
@@ -870,7 +901,7 @@ static uint64_t ssd_write(struct ssd *ssd, NvmeRequest *req)
         ssd_advance_write_pointer(ssd);
         stat_host_write_pages++;
         if (stat_host_write_pages % 100000 == 0) {
-            ftl_print_stats("STATS");
+            ftl_print_stats(ssd, "STATS");
         }
 
         struct nand_cmd swr;

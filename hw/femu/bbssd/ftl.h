@@ -161,6 +161,7 @@ typedef struct line {
     int id;  /* line id, the same as corresponding block id */
     int ipc; /* invalid page count in this line */
     int vpc; /* valid page count in this line */
+    int ec; /* erase count of this line */
     QTAILQ_ENTRY(line) entry; /* in either {free,victim,full} list */
     /* position in the priority queue for victim lines */
     size_t                  pos;
@@ -212,7 +213,7 @@ struct ssd {
 };
 
 void ssd_init(FemuCtrl *n);
-void ftl_print_stats(const char *title);
+void ftl_print_stats(struct ssd *ssd, const char *title);
 
 #ifdef FEMU_DEBUG_FTL
 #define ftl_debug(fmt, ...) \
