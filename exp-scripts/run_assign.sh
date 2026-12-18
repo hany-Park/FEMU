@@ -13,9 +13,12 @@
 # build-femu/.variant; the first time, it is the one variant that has no
 # build-femu-<variant> folder.
 #
+# A build folder whose run script is an older copy with port 8080 written in
+# gets the current one from femu-scripts/ (the old one is kept as *.old).
+#
 # env: VARIANTS="baseline hotcold2", REPS="1", FEMU_DIR=$HOME/FEMU,
-#      RESULTS=$HOME/femu-results, DRY=1; RUNTIME, NJOBS, RUN, ... go to
-#      run_one.sh.
+#      RESULTS=$HOME/femu-results, DRY=1; RUNTIME, NJOBS, RUN, SSH_PORT, ...
+#      go to run_one.sh.
 set -uo pipefail
 cd "$(dirname "$0")"
 
@@ -63,6 +66,19 @@ use_build() {
     echo "$v" > "$ACTIVE/.variant"
 }
 
+# older copies of the run script ignore SSH_PORT; replace them
+update_run_script() {
+    local f=$ACTIVE/${RUN:-./run-blackbox-server.sh} new
+    new=$FEMU_DIR/femu-scripts/${f##*/}
+    grep -q '^SSH_PORT=' "$f" && return 0
+    if ! grep -qs '^SSH_PORT=' "$new"; then
+        echo "note: ${f##*/} has a fixed ssh port and $new is no newer" >&2
+        return 0
+    fi
+    cp -p "$f" "$f.old" && cp "$new" "$f" || die "cannot update $f"
+    echo "updated ${f##*/} in build-femu (old one: ${f##*/}.old)"
+}
+
 # --- checks before anything runs -------------------------------------------
 cur=$(active_variant)
 [[ -n $cur ]] || die "cannot tell which variant is in $ACTIVE; write its name to $ACTIVE/.variant"
@@ -77,7 +93,15 @@ for r in $REPS; do
         [[ -e $RESULTS/$v/$WL/rep$r ]] && die "$RESULTS/$v/$WL/rep$r exists; move it or pick other REPS"
     done
 done
-pgrep -f '[F]EMU-BBSSD-VM' >/dev/null && die "a FEMU guest is already running"
+# a guest on a disk image under our home is ours, whatever port it uses
+pgrep -f "[f]ile=$HOME/" >/dev/null && die "one of your own guests is still running; stop it first"
+# run_one.sh refuses to start if our port is taken; other users' guests do not
+# block us, but they share the CPUs and can change IOPS and latency
+if pgrep -f '[-]device femu,' >/dev/null; then
+    echo "note: FEMU guests are already running on this machine:"
+    ps -eo user:16,etime,args | grep '[-]device femu,' | grep -v '^[^ ]* *[^ ]* sudo ' \
+        | sed -E 's/^([^ ]+ +[^ ]+).*(devsz_mb=[0-9]+).*/  \1 \2/'
+fi
 
 echo "build-femu now: $cur"
 for r in $REPS; do
@@ -97,6 +121,7 @@ trap 'kill $KEEPALIVE 2>/dev/null' EXIT
 for r in $REPS; do
     for v in $VARIANTS; do
         use_build "$v"
+        update_run_script
         echo "[$(date +%T)] === $v rep$r (build-femu = $(cat "$ACTIVE/.variant")) ==="
         WT_PREFIX="${FEMU_DIR%/*}/" LABEL=$v ./run_one.sh "${FEMU_DIR##*/}" "$WL" "$r" \
             || echo "FAILED: $v rep$r"

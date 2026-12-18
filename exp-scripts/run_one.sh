@@ -31,13 +31,15 @@
 #                                  (server exposes 48GB; local debug: CAP=1g)
 #   WT_PREFIX=$HOME/femu-          worktree path prefix
 #   RESULTS=$HOME/femu-results     where results go
+#   SSH_PORT=23080                 host port of the guest's ssh; default: the
+#                                  one in the run script (server 23080, local
+#                                  8080; older copies of the scripts: 8080)
 #   LABEL=<variant>                results folder name, if it should differ
 #                                  from the build (the server builds every
 #                                  variant into ~/FEMU/build-femu)
 #
-# The run script must start the guest with "-name FEMU-BBSSD-VM..." and
-# forward guest ssh to localhost:8080; the guest needs key login for femu,
-# passwordless sudo, fio and nvme-cli.
+# The run script must forward the guest's ssh to that port on localhost; the
+# guest needs key login for femu, passwordless sudo, fio and nvme-cli.
 set -euo pipefail
 
 VARIANT=$1; WL=$2; REP=$3
@@ -49,12 +51,27 @@ LABEL=${LABEL:-$VARIANT}
 
 BUILD=$WT_PREFIX$VARIANT/build-femu
 OUT=$RESULTS/$LABEL/$WL/rep$REP
-# matches "-name FEMU-BBSSD-VM-..." on the QEMU command line; the brackets
-# keep pkill/pgrep (and the sudo running them) from matching themselves
-VM_PAT='[F]EMU-BBSSD-VM'
+[[ -f $BUILD/$RUN ]] || { echo "no run script: $BUILD/$RUN" >&2; exit 1; }
+# The port comes from the run script that will start the guest, so the two
+# cannot disagree. Older copies have 8080 written in and ignore SSH_PORT.
+PORT=$(sed -n 's/^SSH_PORT=${SSH_PORT:-\([0-9]*\)}.*/\1/p' "$BUILD/$RUN")
+if [[ -n $PORT ]]; then
+    PORT=${SSH_PORT:-$PORT}
+    export SSH_PORT=$PORT
+else
+    PORT=8080
+    if [[ ${SSH_PORT:-8080} != 8080 ]]; then
+        echo "$BUILD/$RUN always uses port 8080; copy the one in femu-scripts/ over it" >&2
+        exit 1
+    fi
+fi
+# Our guest is the QEMU that forwards this port, so other users' FEMU guests
+# are never waited for or killed. The brackets keep pkill/pgrep (and the sudo
+# running them) from matching themselves.
+VM_PAT="[h]ostfwd=tcp::$PORT-:22"
 
 # ServerAliveInterval: the assign job keeps one ssh session open for an hour
-SSH="ssh -p 8080 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ServerAliveInterval=60 femu@localhost"
+SSH="ssh -p $PORT -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ServerAliveInterval=60 femu@localhost"
 DEV=/dev/nvme0n1
 
 #        distribution          bs   range  iodepth
@@ -103,7 +120,11 @@ cleanup() {
 
 [[ -x $BUILD/qemu-system-x86_64 ]] || { echo "not built: $BUILD" >&2; exit 1; }
 if femu_running; then
-    echo "a FEMU guest is already running; stop it first (port 8080 and the image are shared)" >&2
+    echo "a FEMU guest is already running on port $PORT; stop it first" >&2
+    exit 1
+fi
+if [[ -n $(ss -ltnH "sport = :$PORT") ]]; then
+    echo "port $PORT is already in use; set SSH_PORT to a free one" >&2
     exit 1
 fi
 if grep -q '^sudo' "$BUILD/$RUN"; then
@@ -112,7 +133,7 @@ if grep -q '^sudo' "$BUILD/$RUN"; then
 fi
 
 mkdir -p "$OUT"
-log "start FEMU ($RUN)"
+log "start FEMU ($RUN, ssh port $PORT)"
 cd "$BUILD"
 "$RUN" </dev/null >/dev/null 2>&1 &
 trap cleanup EXIT
