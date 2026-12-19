@@ -2,7 +2,7 @@
 #include <math.h>
 
 //#define FEMU_DEBUG_FTL
-#define HOT_THRES 2
+#define HOT_THRES 4
 // OP 25% -> 3 * 16 = 1/4 of 75%
 #define DECAY_PAGES ((uint64_t)ssd->sp.tt_pgs * 3 / 16)
 
@@ -199,7 +199,14 @@ static struct line *get_next_free_line(struct ssd *ssd)
     struct line_mgmt *lm = &ssd->lm;
     struct line *curline = NULL;
 
-    curline = QTAILQ_FIRST(&lm->free_line_list);
+    struct line *line;
+
+    /* pick the least-erased free line; on a tie, the one freed first */
+    QTAILQ_FOREACH(line, &lm->free_line_list, entry) {
+        if (!curline || line->ec < curline->ec) {
+            curline = line;
+        }
+    }
     if (!curline) {
         ftl_err("No free lines left in [%s] !!!!\n", ssd->ssdname);
         return NULL;
