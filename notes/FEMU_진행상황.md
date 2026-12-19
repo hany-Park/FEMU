@@ -1,6 +1,6 @@
 # FEMU 코드 분석 진행 상황 (인수인계용)
 
-작성: 2026-10-22 · 갱신: 2026-10-23 (`ftl.h` 구조체 정리 완료, 5·6절), 2026-11-02 (코드 기준을 9.0.1로 변경, 2절 / 9.0.1 재확인과 노션 개편, 5.9·6절 / 로컬·서버 실행 스크립트 분리, 2.1절), 2026-11-12 (hot/cold 실험 시작: 실험 브랜치·서버 환경·스크립트, 1·2·2.1·3·6절, 상세는 `notes/실험_hotcold.md`), 2026-11-17 (서버 파일럿·로컬 비교 결과, GC 75에서 WAF가 약 8로 고정되는 원인, 선배 답변, 과제 요구사항 대조: 2·2.1·3·6절, 상세는 `notes/실험_hotcold.md` 6·7절 / 과제 예시 워크로드: 3·6절), 2026-11-25 (hotcold2 구현, zipf·과제 job 결과와 해석, 그래프: 3·6절, 상세는 `notes/실험_hotcold.md` 6.5~6.8절) · 이 문서만 읽어도 지금까지의 진행 상황을 따라올 수 있도록 정리한 것임.
+작성: 2026-10-22 · 갱신: 2026-10-23 (`ftl.h` 구조체 정리 완료, 5·6절), 2026-11-02 (코드 기준을 9.0.1로 변경, 2절 / 9.0.1 재확인과 노션 개편, 5.9·6절 / 로컬·서버 실행 스크립트 분리, 2.1절), 2026-11-12 (hot/cold 실험 시작: 실험 브랜치·서버 환경·스크립트, 1·2·2.1·3·6절, 상세는 `notes/실험_hotcold.md`), 2026-11-17 (서버 파일럿·로컬 비교 결과, GC 75에서 WAF가 약 8로 고정되는 원인, 선배 답변, 과제 요구사항 대조: 2·2.1·3·6절, 상세는 `notes/실험_hotcold.md` 6·7절 / 과제 예시 워크로드: 3·6절), 2026-11-25 (hotcold2 구현, zipf·과제 job 결과와 해석, 그래프: 3·6절, 상세는 `notes/실험_hotcold.md` 6.5~6.8절), 2026-12-20 (N 비교, hotcold1 과제 job, line별 erase 횟수, hotcold3, 서버 포트 변경, 다음 후보: 2·3·6절, 상세는 `notes/실험_hotcold.md` 6.9~6.13절) · 이 문서만 읽어도 지금까지의 진행 상황을 따라올 수 있도록 정리한 것임.
 
 ## 1. 목적과 작업 방식
 
@@ -18,7 +18,7 @@
   - 공식 태그 `femu-v9.0.1`(`3690338cf`, 2024-06-20) 이후의 수정 12개가 포함됨: 메모리 누수 수정, BBSSD TRIM 지원, ZNS 수정 등. 바로 다음 upstream 커밋 `eafddfdd0`이 QEMU 10.1.0 업그레이드임.
 - 이전 10.1.0 기준 코드는 GitHub 백업 브랜치에 있음: `backup/master-10.1.0-601ddfe21`, `backup/ftl-test-10.1.0-c78926d58`.
 - 빌드: 서버는 실험 브랜치별 worktree(`~/femu-baseline`, `~/femu-hotcold1`)에서 9.0.1로 새로 빌드함 (11/12, 사용자 진행. 2.1절). 로컬도 11/13에 같은 worktree 구성(`~/femu-baseline`, `~/femu-hotcold1`)으로 9.0.1을 빌드함. 메인 clone의 `build-femu/`는 아직 10.1.0 빌드임.
-- 실험 브랜치 (11/12): `exp/baseline`(9.0.1 + 카운터·스냅샷), `exp/hotcold1`(+ 10.1 hot/cold 규칙), `exp/hotcold2`(빈도 기반용, 로컬에만 있고 11/17 기준 코드 변경 없음). 구성과 커밋은 `notes/실험_hotcold.md` 1절.
+- 실험 브랜치 (11/12): `exp/baseline`(9.0.1 + 카운터·스냅샷), `exp/hotcold1`(+ 10.1 hot/cold 규칙), `exp/hotcold2`(빈도 기반용, ~~로컬에만 있고 11/17 기준 코드 변경 없음~~ → 11/21 구현·push), `exp/hotcold3`(12/20, + erase 횟수 기반 free line 선택). 구성과 커밋은 `notes/실험_hotcold.md` 1절.
 - **9.0.1에서는 BBSSD FTL이 거의 `bbssd/ftl.c` 한 파일(약 1000줄)에 있음.** 처음 claude.ai가 만든 원본 가이드(`FEMU_코드분석_가이드.pdf`, 루트에 있음, 커밋 안 됨)가 이 구조에 더 가까움.
 
 | 파일 (hw/femu/ 기준, 9.0.1) | 내용 |
@@ -84,6 +84,12 @@
 20. **zipf 결과 (11/21)**: 로컬 WAF 7.63 → 4.98 (−35%), 서버 통제 조건 7.88 → 5.79 (−27%). victim line의 invalid 비율이 12.6% → 17.4%로 올라감. **GC threshold 75 그대로에서 처음으로 WAF 차이가 남.** 서버 hotcold2 3회의 FTL 지표가 완전히 같음 → WAF 비교는 1회로 충분 (`notes/실험_hotcold.md` 6.5·6.6절).
 21. **과제 job 그대로 서버 실행 (11/25, `run_assign.sh`)**: 1시간 누적 WAF 5.03 → 4.31 (−14%)이지만, 시간 기준이라 hotcold2가 17% 더 씀. 같은 700GiB 지점에서는 4.91 → 3.75 (−23%). 1시간 안에 안정 상태에 도달하지 못함 (처음 해석을 시계열로 정정). 결과 파일은 `exp-results/server/` (6.7절).
 22. **그래프 (11/25, Claude Code)**: `exp-scripts/plot_waf.py` (x축 = 호스트 쓰기 양, 누적 WAF + 20GiB 구간 WAF, 외부 패키지 없이 SVG). 과제 job 그래프 `exp-results/figures/waf_assign_server.svg` (6.7·6.8절).
+23. **N 비교 (12/09, 서버 과제 job)**: `HOT_THRES` 2·4·8·16. 700GiB 누적 WAF 3.75 / 3.68 / 3.70 / 3.74로 차이가 2% 이내 → N=4로 정함 (`notes/실험_hotcold.md` 6.9절).
+24. **hotcold1 과제 job (12/09)**: 700GiB 누적 WAF 3.98 (−19%), 하지만 구간 WAF는 7.27로 baseline에 가까워지는 중. write pointer 분리만의 이득은 주로 초반이고, 뒤쪽에서도 남는 이득은 빈도 판단에서 나옴 (6.10절).
+25. **line별 erase 횟수 측정 (12/19, 사용자)**: `exp/baseline` `fb17ebb8c` → hotcold1·2에 merge. hotcold2는 평균 erase를 25% 줄이지만 **최대 erase는 9%만** 줄임 (마모 불균형, 6.11절).
+26. **서버 게스트 ssh 포트 변경 (12/19, Claude Code)**: 23080 (`SSH_PORT`로 변경 가능). 다른 사용자의 FEMU와 구분함 (`77942b13f`, `notes/실험_hotcold.md` 4절).
+27. **hotcold3 (12/20, 사용자)**: erase 횟수가 가장 적은 free line을 고름 → `exp/hotcold3` `d009af371`. 700GiB에서 **WAF 4.90 → 3.68 (−25%), 최대 erase 횟수 58 → 41 (−29%)**. WAF와 성능은 hotcold2와 같음 (6.11절). 그래프 `waf_hotcold3`, `ec_hotcold3` (`exp-results/figures/`).
+28. **다음 후보 비교 (12/19~20, Claude Code)**: 서버 결과를 거의 그대로 재현하는 시뮬레이터로 예측함. Cost-Benefit victim 선택을 더하면 700GiB WAF 약 3.0 예상. EC를 hot/cold 판별에 넣는 것은 효과 없음 (6.12절). 참고 논문 6편 (6.13절).
 
 ## 4. 가이드에서 바로잡을 점 (Codex 검토, 일부 코드로 재확인함)
 
@@ -202,17 +208,17 @@
 
 ## 6. 다음 할 일
 
-### hot/cold 실험 (11/25 갱신)
+### hot/cold 실험 (12/20 갱신)
 
-> 11/17 목록의 0·1·2번(과제 워크로드 측정, WAF 그래프, hotcold2 구현)과 5번의 서버 실행은 끝나서 새 목록으로 바꿈. 이전 목록은 git 기록(`1c43ebbb8`)에 있음.
+> 11/25 목록의 1(hotcold1으로 원인 나누기), 2(N 비교), 4(라인 재설계와 erase 분포 측정)는 끝나서 새 목록으로 바꿈. 이전 목록은 git 기록(`9014277af`)에 있음.
 
-과제 요구사항과 상태는 `notes/실험_hotcold.md` 7절, 결과와 해석은 6.5~6.8절.
-1. **효과 원인 나누기**: 같은 `zipf` 조건으로 hotcold1을 측정함 (로컬 먼저). hotcold1이 baseline과 비슷하면 빈도 판단의 효과, hotcold2와 비슷하면 hot/GC write pointer 분리의 효과 (6.8절)
-2. **N 비교**: `HOT_THRES` = 4, 8, 16 (로컬 먼저, 빌드 전에 결과 폴더 이름을 바꿔 둘 것)
-3. **erase 횟수 사용처를 선배에게 확인**: hot/cold 판단에 쓰는지, 배치(erase가 적은 line 우선)에 쓰는지
-4. **라인 재설계**: GC가 옮기는 데이터 분리, erase 횟수를 고려한 free line 선택. 블록별 erase 분포 측정도 같이 (수명 지표)
-5. **통제 실험 그래프**: 서버의 `~/femu-results/{baseline-zipf,hotcold2}/zipf/`를 받아 와 `plot_waf.py`로 그림
-6. (선택) **과제 job 장시간 실행**: 1시간으로는 hotcold2가 안정 상태에 도달하지 못함 (6.7절). `RUNTIME`을 늘려서 확인
+과제 요구사항과 상태는 `notes/실험_hotcold.md` 7절, 결과와 해석은 6.9~6.12절.
+1. **erase 횟수 사용처를 선배에게 확인**: 지금은 free line 선택에 씀. hot/cold **판단**에 써야 하는지 물어볼 것 (7절)
+2. **hotcold4**: Cost-Benefit 또는 CAT victim 선택 (`select_victim_line()`). 예측 WAF 약 3.0 (700GiB, 6.12절)
+3. (선택) **hotcold5**: SepBIT 방식 분리 (6.12절)
+4. (선택) **과제 job 장시간 실행**: 1시간으로는 hotcold 버전이 안정 상태에 도달하지 못함 (6.11절). `RUNTIME`을 늘려서 확인
+5. (선택) **통제 실험 그래프**: 서버의 `~/femu-results/{baseline-zipf,hotcold2}/zipf/`를 받아 와 `plot_waf.py`로 그림
+6. **발표 자료**: WAF 그래프(`waf_hotcold3`), 마모 그래프(`ec_hotcold3`), 결과 분석
 - 서버 실행은 `run_assign.sh`처럼 빌드 폴더 이름을 바꾸는 방식으로 한 번에 하나씩 (64GB 한도, sudo 경로 제약). `run_one.sh`의 `sudo pkill` 문제는 아직 그대로임.
 - KVM 권한을 받으면 sudo 없이 실행하도록 바꿈 (`RUN=./run-nosudo.sh`).
 

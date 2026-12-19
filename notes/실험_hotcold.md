@@ -1,6 +1,6 @@
 # hot/cold 분리 실험
 
-작성: 2026-11-12 · 갱신: 2026-11-17 (서버 파일럿·로컬 비교 결과와 분석, 선배 답변, 과제 요구사항 대조: 1·2·4·5·6·7절 / 과제 예시 워크로드: 3절), 2026-11-25 (hotcold2 구현, zipf·과제 job 결과와 해석, 그래프 스크립트: 1·3·5·6.5~6.8·7절) · 진행 상황 전체는 `notes/FEMU_진행상황.md`, 이 문서는 hot/cold 실험의 설계·실행 방법·결과만 다룸.
+작성: 2026-11-12 · 갱신: 2026-11-17 (서버 파일럿·로컬 비교 결과와 분석, 선배 답변, 과제 요구사항 대조: 1·2·4·5·6·7절 / 과제 예시 워크로드: 3절), 2026-11-25 (hotcold2 구현, zipf·과제 job 결과와 해석, 그래프 스크립트: 1·3·5·6.5~6.8·7절), 2026-12-20 (N 비교, hotcold1 과제 job, line별 erase 횟수 측정, hotcold3, 시뮬레이터 비교와 다음 후보: 1·4·5·6.8~6.13·7절) · 진행 상황 전체는 `notes/FEMU_진행상황.md`, 이 문서는 hot/cold 실험의 설계·실행 방법·결과만 다룸.
 
 ## 1. 브랜치와 역할
 
@@ -17,6 +17,11 @@
 | | `3650f6880` | `exp/baseline` merge (스냅샷 코드 반영) |
 | `exp/hotcold2` | `3650f6880` | 빈도 기반 분류용으로 hotcold1에서 시작 |
 | | `ba8081bcd` | 사용자 구현 (11/21, Claude 검토): LPN별 쓰기 횟수 `wcnt`(`uint8_t`, 255에서 멈춤). `wcnt ≥ HOT_THRES`(2)면 hot. 호스트 `DECAY_PAGES`(= `tt_pgs × 3/16`, 노출 용량의 1/4)페이지마다 전체를 절반으로 줄임. 배치는 hotcold1과 같음 (hot → `hot_wp`, cold·GC → `wp`). 11/21 push |
+
+| `exp/baseline` | `fb17ebb8c` | line별 erase 횟수 (사용자 작성, 12/19): `struct line`에 `ec`, `mark_line_free()`에서 증가. 통계 블록에 `ec_min`·`ec_max`·`ec_mean`·`ec_std` 추가. hotcold1(`b02ed4e6d`)과 hotcold2(`caf09da12`)에 merge함 |
+| `exp/hotcold3` | `d009af371` | 사용자 구현 (12/20), hotcold2에서 시작. `HOT_THRES` 4, `get_next_free_line()`이 free list의 맨 앞 대신 **`ec`가 가장 작은 free line**을 고름 (같으면 먼저 들어온 것). hot/cold/GC 구분 없이 같은 규칙 |
+
+- 이름 주의: 12/19까지는 "EC를 판별에 쓰는 것"을 hotcold3, "line 선택에 쓰는 것"을 hotcold4로 부를 계획이었으나, 먼저 만든 **line 선택이 hotcold3**가 됨.
 
 `exp/hotcold1`이 baseline과 다른 곳 (`git diff exp/baseline exp/hotcold1 -- hw/`):
 - `ftl.h`: `struct ssd`에 `hot_wp` 추가.
@@ -138,6 +143,7 @@ WAF = (Δhost + Δgc) / Δhost,  Δ = S2 − S1
    - **디스크 한도 (사용자 확인, 11/17)**: 서버 RAM(251GB)과 별개로, 우리가 FEMU에서 쓸 수 있는 **디스크(에뮬레이트 SSD) 크기는 64GB**로 제한됨. 서버 구성(`run-blackbox-server.sh`)이 NAND 64GB라서 한 번에 한도를 다 씀 → 동시에 두 개를 띄울 수 없음.
      - 참고 (코드): FEMU는 에뮬레이트 SSD의 데이터를 호스트 파일이 아니라 호스트 메모리에 둠 (`memsz` → `init_dram_backend`, femu.c:544-546). 그래서 64GB는 서버 디스크 사용량이 아니라 FEMU 장치 크기에 대한 한도로 이해함.
    - 두 버전이 같은 게스트 이미지와 8080 포트를 씀. `run_one.sh`는 이미 떠 있는 FEMU가 있으면 시작하지 않음.
+     - 12/19 변경 (`77942b13f`): 서버의 게스트 ssh 포트를 **23080**으로 바꿈 (로컬은 8080 그대로). `SSH_PORT`로 바꿀 수 있음. `run_one.sh`는 실행 스크립트에서 포트를 읽고 그 포트로 자기 게스트를 찾으므로, 다른 사용자의 FEMU 때문에 막히거나 그것을 종료하지 않음. 위 3번의 `-p 8080`은 서버에서 `-p 23080`.
    - sudo가 `~/FEMU/build-femu` 한 경로만 허용해서, 그 경로에는 한 번에 한 버전만 빌드되어 있음.
    - 그래서 자동화하더라도 **버전 단위로 차례로** 돌림:
      1. `~/FEMU/build-femu`를 실험할 버전으로 다시 빌드
@@ -158,6 +164,9 @@ WAF = (Δhost + Δgc) / Δhost,  Δ = S2 − S1
 | `parse.py <결과 폴더>` | 실행마다 CSV 한 줄: 측정 구간 FTL 차분(마지막 스냅샷 − 직전 스냅샷: 일반 S2−S1, `assign`은 S1−S0)과 fio 지표 |
 | `run_assign.sh` (11/25) | 서버 전용. baseline과 hotcold2를 차례로 `assign`으로 실행하고 `parse.py`까지. 빌드는 `~/FEMU/build-femu-<버전>`에 두고 실행할 버전만 `build-femu`로 이름을 바꿈 (sudo 경로 제약). `build-femu/.variant`에 현재 버전 기록, 이름표와 빌드(hot 카운터 유무)가 다르면 멈춤. `DRY=1`이면 점검만 |
 | `plot_waf.py` (11/25) | `femu.log`의 `STATS`로 **x축 = 호스트 쓰기 양** 그래프(SVG)와 CSV. 위: 누적 WAF, 아래: 직전 `--window`(기본 20GiB) 구간 WAF. 외부 패키지 없이 동작 |
+| `build_nsweep.sh` (12/09) | hotcold2를 `HOT_THRES` 값마다 `~/FEMU/build-femu-hotcold2-N<N>`에 빌드하고 소스를 원래대로 되돌림 |
+| `plot_waf.py` 추가 옵션 (12/20) | `--at 700`(그 지점의 값을 표시), `--colors`(버전마다 색 고정), `--note` |
+| `plot_ec.py` (12/20) | `ec_max`와 `ec_std`를 호스트 쓰기 양에 따라 그림 (SVG + CSV). `fb17ebb8c` 이후 빌드의 로그가 필요함 |
 
 환경 변수: `RUN`(기본 `./run-blackbox-server.sh`), `CAP`(기본 `48g`), `WT_PREFIX`(기본 `~/femu-`), `RESULTS`(기본 `~/femu-results`). 11/21~25 추가: `DIST`, `BS`, `FOOT`(범위), `QD`(워크로드 기본값을 덮어씀), `RUNTIME`·`NJOBS`(`assign`만, 기본 3600·32), `LABEL`(결과 폴더 이름. 서버처럼 빌드 폴더와 버전 이름이 다를 때). 실행마다 결과 폴더에 `params.txt`(설정)가 남음.
 
@@ -299,7 +308,7 @@ CAP=1g RUN=./run-blackbox-local.sh ./run_one.sh baseline uniform 0
   → 시간 대신 **호스트 쓰기 양을 x축**으로 그려야 공정함. 선배가 요청한 "시간에 따른 WAF 그래프"도 이 축으로 그림.
 - **통제 실험(−27%)보다 효과가 작은 이유 (추정)**: `hot_ratio`가 0.763(job 1개) → 0.576(job 32개). fio는 job마다 시드가 달라서 zipf의 hot 위치가 job마다 다를 수 있고(fio 소스 미확인), 32개를 합친 분포가 덜 치우침 → hot/cold 분리 이득이 줄어듦.
 - **지연이 수백 ms인 이유 (계산)**: 동시에 대기하는 요청 = 32 × 128 = 4,096개. 평균 지연 ≈ 4,096 ÷ IOPS → baseline 0.309초, hotcold2 0.263초로 측정값과 거의 정확히 맞음. 평균 지연은 대기 시간이고 처리량에 반비례함.
-- **수명**: 같은 양을 쓸 때 erase 14% 감소 (1시간 기준). 블록별 erase 분포(최대값)는 아직 측정 안 함.
+- **수명**: 같은 양을 쓸 때 erase 14% 감소 (1시간 기준). ~~블록별 erase 분포(최대값)는 아직 측정 안 함.~~ → 12/19 측정 (6.11절).
 
 ### 6.8 종합 (11/25)
 
@@ -311,29 +320,130 @@ CAP=1g RUN=./run-blackbox-local.sh ./run_one.sh baseline uniform 0
 
 - **원리**: 자주 쓰는 데이터를 hot line에 모아 victim line의 invalid 비율이 올라감 (통제: 12.6% → 17.4%, 과제: 18.8% → 22.2%). 그래서 GC가 옮기는 유효 데이터가 줄어듦. **GC threshold 75는 그대로**임 (선배 답변 1과 맞음).
 - **발표 흐름 제안**: 통제 조건에서 효과 확인(−27%) → 과제 조건에서도 개선 유지(같은 쓰기 양에서 −23%) → 시계열 그래프로 차이가 커지는 과정 제시.
-- **아직 말할 수 없는 것**:
+- **아직 말할 수 없는 것** (11/25 기준. 12/20에 1·2·4는 해결: 6.9~6.11절, 5는 일부 확인: 6.11절, **3은 남음**):
   1. 효과의 원인 분리: hotcold2는 baseline과 (a) 빈도 판단, (b) hot 전용 write pointer(GC 데이터는 `wp`) 두 가지가 다름. 같은 zipf 조건의 **hotcold1**과 비교해야 나눌 수 있음.
   2. N(`HOT_THRES`)의 영향: N=2만 측정.
   3. 과제 job에서 hotcold2의 안정 상태 WAF: 1시간으로는 부족. `RUNTIME`을 늘리거나 사전 채움이 필요.
   4. 블록별 erase 분포 (수명 = 가장 많이 지워진 블록 기준).
   5. 반복: 서버 baseline zipf와 assign은 1회씩 (FTL 지표는 결정적이라 반복해도 같을 것으로 예상, 6.6).
 
+### 6.9 N(`HOT_THRES`) 비교 (12/09, 서버 과제 job, rep1)
+
+결과 파일: `exp-results/server/{hotcold2,hotcold2-N4,hotcold2-N8,hotcold2-N16}/assign/rep1/`. 그래프: `figures/waf_nsweep.svg`.
+
+| | baseline | N=2 | N=4 | N=8 | N=16 |
+|---|---|---|---|---|---|
+| 700GiB 누적 WAF | 4.90 | 3.75 | **3.68** | 3.70 | 3.74 |
+| 700GiB 구간 WAF (직전 20GiB) | 7.75 | 6.49 | 6.36 | 6.35 | 6.43 |
+| hot_ratio (1시간) | – | 0.576 | 0.463 | 0.404 | 0.353 |
+| victim의 invalid 비율 (1시간) | 18.8% | 22.2% | 22.5% | 22.4% | 22.4% |
+| 1시간 누적 WAF / 쓴 양 | 5.03 / 729GiB | 4.31 / 856 | 4.26 / 866 | 4.26 / 865 | 4.28 / 862 |
+
+- **N을 2~16으로 바꿔도 700GiB 누적 WAF 차이는 2% 이내.** `hot_ratio`는 0.58 → 0.35로 크게 줄지만 WAF는 거의 그대로임. 이후 실험은 N=4로 고정.
+
+### 6.10 hotcold1 과제 job: 효과의 원인 나누기 (12/09, rep1)
+
+결과 파일: `exp-results/server/hotcold1/assign/rep1/`. 그래프: `figures/waf_hotcold1.svg` (N2, N4 = hotcold2).
+
+| | baseline | hotcold1 | hotcold2 (N=4) |
+|---|---|---|---|
+| 700GiB 누적 WAF | 4.90 | 3.98 (−19%) | 3.68 (−25%) |
+| 700GiB 구간 WAF | 7.75 | 7.27 (−6%) | 6.36 (−18%) |
+| victim의 invalid 비율 (1시간) | 18.8% | 21.2% | 22.5% |
+
+- hotcold1의 20GiB 구간별 `hot_ratio`는 0.74(50GiB) → 0.93(200) → 1.00(700). "이미 매핑됨 = hot" 규칙이라 LBA가 채워질수록 모두 hot이 됨. 구간 WAF도 800GiB에서 7.64로 baseline(약 8)에 가까워짐.
+- **해석**: write pointer를 나눈 것만으로 생기는 이득은 주로 초반에 나오고, 뒤쪽에서도 남는 이득은 빈도 판단에서 나옴. hotcold1이 결국 baseline과 같아진다는 것은 추세를 보고 한 추정임.
+
+### 6.11 line별 erase 횟수와 hotcold3 (12/19~20, 서버 과제 job)
+
+한 line의 블록 64개는 항상 함께 erase되므로 line마다 하나만 셈. 결과 파일: `exp-results/server/{baseline,hotcold2-N4}/assign/rep2/`, `hotcold3/assign/rep1/`. 그래프: `figures/waf_hotcold3.svg`, `figures/ec_hotcold3.svg` (`.png`, `.csv`도 있음).
+
+**같은 쓰기 양(700GiB)에서 비교**:
+
+| | baseline | hotcold2 (N=4) | hotcold3 |
+|---|---|---|---|
+| 누적 WAF | 4.90 | 3.68 (−25%) | 3.68 (−25%) |
+| erase 횟수 평균 (line당) | 52.9 | 39.5 (−25%) | 39.5 (−25%) |
+| **erase 횟수 최대** | **58** | **53 (−9%)** | **41 (−29%)** |
+| erase 횟수 최소 | 49 | 30 | 34 |
+| 표준편차 | 1.45 | 3.54 | 1.12 |
+| 최대 ÷ 평균 | 1.10 | 1.34 | 1.04 |
+
+**1시간 전체**: 쓴 양 729 / 866 / 866GiB, 누적 WAF 5.03 / 4.26 / 4.26, IOPS 13,274 / 15,754 / 15,756, p99 860 / 650 / 642ms.
+
+![WAF](../exp-results/figures/waf_hotcold3.png)
+
+![line별 erase 횟수](../exp-results/figures/ec_hotcold3.png)
+
+- **hot/cold 분리만 하면 마모가 불균형해짐.** 평균 erase는 25% 줄지만 가장 많이 지워진 line은 9%만 줄어듦. 약 500GiB까지는 hotcold2의 최대값이 오히려 baseline보다 높음 (그래프). 이유 (추정): hot line은 빨리 invalid가 되어 자주 지워지고 cold line은 오래 머묾.
+- **EC 기반 line 선택(hotcold3)은 WAF를 바꾸지 않고 최대값만 낮춤.** 어떤 빈 line을 쓰는지는 invalid가 쌓이는 방식과 무관하기 때문. IOPS와 지연도 hotcold2와 같음.
+- 두 기법의 역할: **분리 = WAF 감소, EC 기반 선택 = 마모 균등화.** 최대값이 평균보다 4%만 높아서, 수명을 더 늘리려면 이제 WAF를 낮춰야 함.
+- 검증: 모든 `STATS` 블록에서 `ec_mean × 1024 = gc_count` (반올림 오차만), `gc_count × 64 = erase_count`. FTL 오류 0.
+- 반복: baseline 5.0282 / 5.0270, hotcold2-N4 4.2604 / 4.2609 (rep1 / rep2, 1시간 누적 WAF). job이 32개여도 차이가 0.1% 미만. hotcold3는 1회.
+- **표현 주의**: "수명 29% 증가"가 아니라 "같은 양을 쓸 때 **최대 erase 횟수 29% 감소**". 700GiB 시점 값이고 안정 상태가 아님 (hotcold3 구간 WAF가 850GiB에서 6.87로 계속 오르는 중).
+
+### 6.12 시뮬레이터로 규칙 비교 (12/19~20, Claude Code)
+
+서버 구성(line 1024개, GC 75/95, zipf 0.99 × job 32개, 45GB)을 16KB 단위로 흉내 낸 작은 C 프로그램. **FEMU 실행 결과가 아니라 예측**이고, 코드는 저장소에 없음. 값은 시드 3개 평균.
+
+**서버와 비교 (700GiB)**: 세 버전 모두 잘 맞음.
+
+| | WAF 예측 / 서버 | EC 최대 예측 / 서버 | EC 표준편차 예측 / 서버 |
+|---|---|---|---|
+| baseline | 4.90 / 4.90 | 57.3 / 58 | 1.53 / 1.45 |
+| hotcold2 (N=4) | 3.67 / 3.68 | 52.3 / 53 | 3.60 / 3.54 |
+| hotcold3 (서버 실행 전에 예측) | 3.67 / 3.68 | 41.3 / 41 | 1.07 / 1.12 |
+
+- **line 선택 규칙**: 처음 생각한 "hot은 EC 최저, cold·GC는 EC 최고"는 EC 최대 69.7로 오히려 나빠짐. cold·GC 쓰기가 NAND 쓰기의 약 89%라서 이미 많이 닳은 line이 계속 다시 쓰임. 그래서 **모두 EC 최저**로 정함.
+- **WAF가 1시간 내내 오르는 이유**: 모델에서는 쓰인 LBA의 비율이 100GiB 58% → 700GiB 98%로 늘어남 (시드 1개). 6.7절의 추정(유효 데이터가 계속 쌓임)과 맞음.
+
+**hotcold3에 하나씩 더했을 때의 예측 (누적 WAF)**:
+
+| 추가할 것 | 700GiB | 1400GiB |
+|---|---|---|
+| (기준) hotcold3 | 3.67 | 5.27 |
+| EC를 hot/cold 판별에 추가 (옛 line의 EC가 평균±2 이상이면 N을 1 조정) | 3.67 | 5.27 |
+| GC 데이터를 별도 write pointer로 | 3.65 | 5.25 |
+| GC 데이터를 `wcnt`로 2단계 분리 | 3.47 (−6%) | 5.12 (−3%) |
+| **A. Cost-Benefit victim 선택** | **2.99 (−19%)** | 4.81 (−9%) |
+| **B. SepBIT 방식 6개 그룹** (빈도 대신 쓰기 간격으로 분류) | 3.36 (−8%) | 4.84 (−8%) |
+| A + B | 2.98 (−19%) | 4.63 (−12%) |
+
+- EC를 판별에 넣는 것은 효과가 없음. hotcold3가 EC를 고르게 만들어서 판별에 쓸 차이가 남지 않음.
+- A는 초반 효과가 큼: 1400GiB 부근의 구간 WAF는 hotcold3와 같음(약 6.9). B는 그때도 약 8% 낮음. baseline에 A만 넣으면 4.90 → 4.89로 효과가 거의 없음 (분리와 함께 써야 함).
+- CAT(Cost-Benefit 점수에 erase 횟수를 더함)도 WAF는 A와 같음.
+
+### 6.13 참고 논문 (12/20)
+
+서지와 요지만 검색으로 확인함. **본문의 수치나 공식을 인용하려면 원문 확인이 필요함.**
+
+| 논문 | 쓸 곳 |
+|---|---|
+| Kawaguchi 외, [A Flash-Memory Based File System](https://www.usenix.org/conference/usenix-1995-technical-conference/flash-memory-based-file-system), USENIX 1995 | Cost-Benefit victim 선택 (A) |
+| Chiang & Chang, [Cleaning Policies in Mobile Computers Using Flash Memory](https://ir.lib.nycu.edu.tw/bitstream/11536/30980/1/000083206200006.pdf), JSS 1999 | CAT: 비용, 나이, erase 횟수로 victim 선택 + hot/cold 분리 |
+| Wang 외, [SepBIT](https://www.usenix.org/conference/fast22/presentation/wang), FAST 2022 | 무효화 시점 추정으로 분리 (B) |
+| Park & Du, [Hot Data Identification ... Multiple Bloom Filters](https://www.crss.ucsc.edu/pub/park-msst11.html), MSST 2011 | 빈도와 최근성을 함께 봐야 함 → `wcnt` + 감쇠의 근거 |
+| Stoica & Ailamaki, [Improving Flash Write Performance by Using Update Frequency](https://infoscience.epfl.ch/record/210640), VLDB 2013 | 갱신 빈도로 나누는 것의 이론적 근거 |
+| Jiao 외, [Wear Leveling in SSDs Considered Harmful](https://par.nsf.gov/biblio/10374261), HotStorage 2022 | 마모 균등화가 WAF를 늘릴 수 있다는 지적. hotcold3는 추가 복사가 없어 WAF가 늘지 않음 |
+
 ## 7. 과제 요구사항과 현재 상태
 
 선배 과제 PDF의 요구사항. 원본 PDF는 이 저장소에 없고, 11/12 다른 세션에서 PDF 이미지를 보고 정리한 내용을 옮긴 것이라 문구가 원문과 다를 수 있음.
 
-| 요구사항 | 상태 (11/17) | 상태 (11/25) |
-|---|---|---|
-| 1) **라인 재설계** | 일부. `hot_wp`만 추가함. `struct line`, free line 선택, GC는 그대로 | 변화 없음 |
-| 2) **hot/cold 판단**: 일정 시간 동안의 LBA 요청 빈도 + 블록 erase 횟수 | 안 됨. hotcold1은 "이미 매핑된 LPN = hot" 규칙이라 빈도도 erase 횟수도 쓰지 않음 | **일부.** 빈도 판단은 hotcold2로 구현·측정함 (6.5~6.7). erase 횟수는 아직 안 씀 |
-| 3) **WAF 계산 기능 추가** | 됨. `exp/baseline`의 카운터, 스냅샷, `STATS` 주기 출력 | 됨 |
-| 시나리오 1 (분리 미적용) vs 시나리오 2 (분리 적용) | 1 = `exp/baseline` 측정 완료. 2는 hotcold1로 로컬 1회만 측정 | **됨.** 서버에서 통제 조건(−27%)과 과제 job 그대로(같은 양에서 −23%) 비교 (6.8) |
-| 시각화: WAF 비교 그래프와 결과 분석 | 안 됨. 선배 답변대로 시간에 따른 꺾은선 그래프로 할 예정 | **일부.** `plot_waf.py`로 과제 job 그래프를 그림 (x = 호스트 쓰기 양). 통제 실험 그래프는 서버 `femu.log`를 받아 와야 함 |
+| 요구사항 | 상태 (11/17) | 상태 (11/25) | 상태 (12/20) |
+|---|---|---|---|
+| 1) **라인 재설계** | 일부. `hot_wp`만 추가함. `struct line`, free line 선택, GC는 그대로 | 변화 없음 | **됨.** hot 전용 write pointer + erase가 적은 free line 우선 선택 (hotcold3, 6.11) |
+| 2) **hot/cold 판단**: 일정 시간 동안의 LBA 요청 빈도 + 블록 erase 횟수 | 안 됨. hotcold1은 "이미 매핑된 LPN = hot" 규칙이라 빈도도 erase 횟수도 쓰지 않음 | **일부.** 빈도 판단은 hotcold2로 구현·측정함 (6.5~6.7). erase 횟수는 아직 안 씀 | **일부.** 빈도는 됨 (N=4). erase 횟수는 판단이 아니라 **line 선택**에 씀. 이것으로 충분한지 선배 확인 필요. "일정 시간"은 호스트 쓰기 12GiB(노출 용량 1/4)마다 감쇠하는 방식 |
+| 3) **WAF 계산 기능 추가** | 됨. `exp/baseline`의 카운터, 스냅샷, `STATS` 주기 출력 | 됨 | 됨. line별 erase 횟수 통계도 추가함 (6.11) |
+| 시나리오 1 (분리 미적용) vs 시나리오 2 (분리 적용) | 1 = `exp/baseline` 측정 완료. 2는 hotcold1로 로컬 1회만 측정 | **됨.** 서버에서 통제 조건(−27%)과 과제 job 그대로(같은 양에서 −23%) 비교 (6.8) | 됨. 같은 700GiB에서 4.90 → 3.68 (−25%), 최대 erase 횟수 58 → 41 (−29%) (6.11) |
+| 시각화: WAF 비교 그래프와 결과 분석 | 안 됨. 선배 답변대로 시간에 따른 꺾은선 그래프로 할 예정 | **일부.** `plot_waf.py`로 과제 job 그래프를 그림 (x = 호스트 쓰기 양). 통제 실험 그래프는 서버 `femu.log`를 받아 와야 함 | **됨** (hotcold3 기준). `waf_hotcold3`, `ec_hotcold3` (6.11). 버전이 더 생기면 다시 그림 |
 
 - 과제의 주제는 "수명 극대화"임.
-- **선배에게 확인할 것**: erase 횟수를 (a) hot/cold **판단**에 쓰는지(자주 지워지는 블록에 있던 데이터를 hot으로 봄), (b) **배치**에 쓰는지(hot 데이터는 erase가 적은 line에 둠). 9.0.1에서 `nand_block.erase_cnt`는 증가만 하고 어디서도 읽지 않음 (ftl.c:614).
+- **선배에게 확인할 것** (12/20 현재 답변 기록 없음, 지금은 (b)로 구현함): erase 횟수를 (a) hot/cold **판단**에 쓰는지(자주 지워지는 블록에 있던 데이터를 hot으로 봄), (b) **배치**에 쓰는지(hot 데이터는 erase가 적은 line에 둠). 9.0.1에서 `nand_block.erase_cnt`는 증가만 하고 어디서도 읽지 않음 (ftl.c:614).
 
 다음 방향 (11/17 계획 → 11/25 상태):
-- ~~**hotcold2 (빈도 기반 판단)**: 계획~~ → 11/21 구현 (`ba8081bcd`, N=2, window = 노출 용량 1/4). **남은 것: N = 4, 8, 16 비교**, 같은 조건의 hotcold1과 비교해 효과 원인 나누기 (6.8).
-- **라인 재설계 후보** (아직 안 함): GC가 옮기는 데이터를 별도 write pointer로 분리, free line을 고를 때 erase 횟수가 적은 line 우선. 수명 비교를 위해 블록별 erase 횟수 분포도 측정.
+- ~~**hotcold2 (빈도 기반 판단)**: 계획~~ → 11/21 구현 (`ba8081bcd`, N=2, window = 노출 용량 1/4). ~~남은 것: N = 4, 8, 16 비교, 같은 조건의 hotcold1과 비교해 효과 원인 나누기~~ → 12/09 완료 (6.9·6.10).
+- **라인 재설계 후보**: ~~free line을 고를 때 erase 횟수가 적은 line 우선, 블록별 erase 횟수 분포 측정~~ → 12/20 완료 (6.11). GC가 옮기는 데이터를 별도 write pointer로 분리하는 것은 예측상 효과가 1% 이하라 우선순위를 낮춤 (6.12).
+- **hotcold4 후보 (12/20)**: Cost-Benefit 또는 CAT victim 선택 (`select_victim_line()`). GC threshold 75는 그대로 둠. 그다음 후보는 SepBIT 방식 분리 (6.12).
+- **안정 상태 확인** (남음): 1시간으로는 hotcold 버전의 구간 WAF가 계속 오름. `RUNTIME`을 늘려서 확인.
 - ~~**시간에 따른 WAF 그래프**: 스크립트는 아직 없음~~ → 11/25 `plot_waf.py` (x축 = 호스트 쓰기 양. 시간 기준 실행은 버전마다 쓴 양이 달라서 시간 축은 공정하지 않음, 6.7).
