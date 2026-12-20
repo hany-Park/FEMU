@@ -18,6 +18,7 @@ static uint64_t stat_gc_count         = 0;
 static uint64_t stat_erase_count      = 0;
 static uint64_t stat_hot_write_pages  = 0;
 static uint64_t stat_ec_flip_pages    = 0;
+static uint64_t stat_cb_diff_count    = 0;
 
 static void ftl_print_ec_stats(struct ssd *ssd)
 {
@@ -56,6 +57,7 @@ void ftl_print_stats(struct ssd *ssd, const char *title)
     ftl_log("ec_flip_pages    : %lu\n", stat_ec_flip_pages);
     ftl_log("gc_write_pages   : %lu\n", stat_gc_write_pages);
     ftl_log("gc_count         : %lu\n", stat_gc_count);
+    ftl_log("cb_diff_count    : %lu\n", stat_cb_diff_count);
     ftl_log("erase_count      : %lu\n", stat_erase_count);
     ftl_log("WAF              : %.4f\n", waf);
     ftl_print_ec_stats(ssd);
@@ -242,6 +244,7 @@ static void ssd_advance_write_pointer(struct ssd *ssd, struct write_pointer *wpp
             wpp->pg++;
             if (wpp->pg == spp->pgs_per_blk) {
                 wpp->pg = 0;
+                wpp->curline->closed = stat_host_write_pages;
                 /* move current line to {victim,full} line list */
                 if (wpp->curline->vpc == spp->pgs_per_line) {
                     /* all pgs are still valid, move to full line list */
@@ -763,17 +766,41 @@ static struct line *select_victim_line(struct ssd *ssd, bool force)
 {
     struct line_mgmt *lm = &ssd->lm;
     struct line *victim_line = NULL;
+    int pgs_per_line = ssd->sp.pgs_per_line;
+    double best = -1;
 
     victim_line = pqueue_peek(lm->victim_line_pq);
     if (!victim_line) {
         return NULL;
     }
 
-    if (!force && victim_line->ipc < ssd->sp.pgs_per_line / 8) {
+    if (!force && victim_line->ipc < pgs_per_line / 8) {
         return NULL;
     }
 
-    pqueue_pop(lm->victim_line_pq);
+    /* Cost-Benefit: (1 - u) / 2u * age, over lines at least 1/8 invalid */
+    if (victim_line->vpc > 0) {
+        for (int i = 0; i < lm->tt_lines; i++) {
+            struct line *line = &lm->lines[i];
+            /* pos is 0 unless the line is in the victim queue */
+            if(line->pos == 0 || line->ipc < pgs_per_line / 8)
+                continue;
+
+            double u = (double)line->vpc / pgs_per_line;
+            double age = stat_host_write_pages - line->closed + 1;
+            double score = (1 - u) / (2 * u) * age;
+            if (score > best) {
+                best = score;
+                victim_line = line;
+            }
+        }
+    }
+
+    if (victim_line != pqueue_peek(lm->victim_line_pq)) {
+        stat_cb_diff_count++;
+    }
+
+    pqueue_remove(lm->victim_line_pq, victim_line);
     victim_line->pos = 0;
     lm->victim_line_cnt--;
 
