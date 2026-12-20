@@ -1,0 +1,4 @@
+version,host_gib,gc_gib,iops,mean_latency_ms
+baseline,729.0,2935.2,13274,307.9
++ 웨어 레벨링,865.6,2822.2,15756,259.4
++ Cost-Benefit GC,956.0,2746.9,17399,234.9

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" font-family="'Malgun Gothic','Noto Sans KR',sans-serif" role="img" aria-label="성능 변화: GC 복사가 줄어든 만큼 호스트 쓰기가 늘어남">
+<rect width="1280" height="640" fill="#fcfcfb"/>
+<text x="60.0" y="38.0" font-size="25" fill="#0b0b0b" text-anchor="start" font-weight="700">성능 변화: GC 복사가 줄어든 만큼 호스트 쓰기가 늘어남</text>
+<text x="60.0" y="92.0" font-size="19" fill="#0b0b0b" text-anchor="start" font-weight="700">1시간 동안 NAND에 쓴 양 (GiB)</text>
+<rect x="393" y="79" width="22" height="14" rx="3" fill="#52514e"/>
+<text x="422.6" y="92.0" font-size="18" fill="#52514e" text-anchor="start">호스트 쓰기</text>
+<rect x="557" y="79" width="22" height="14" rx="3" fill="#e1e0d9"/>
+<text x="586.7" y="92.0" font-size="18" fill="#52514e" text-anchor="start">GC 복사</text>
+<text x="236.0" y="136.0" font-size="18" fill="#0b0b0b" text-anchor="end">baseline</text>
+<path fill="#52514e" d="M250.0,112.0h166.3q0,0 0,0v36.0q0,0 -0,0h-166.3z"/>
+<path fill="#e1e0d9" d="M418.3,112.0h668.8q4,0 4,4v28.0q0,4 -4,4h-668.8z"/>
+<text x="333.7" y="137.0" font-size="18" fill="#ffffff" text-anchor="middle" font-weight="700">729</text>
+<text x="754.2" y="137.0" font-size="18" fill="#0b0b0b" text-anchor="middle">2,935</text>
+<text x="1103.1" y="137.0" font-size="17" fill="#0b0b0b" text-anchor="start">합계 3,664</text>
+<text x="236.0" y="194.0" font-size="18" fill="#0b0b0b" text-anchor="end">+ 웨어 레벨링</text>
+<path fill="#52514e" d="M250.0,170.0h197.7q0,0 0,0v36.0q0,0 -0,0h-197.7z"/>
+<path fill="#e1e0d9" d="M449.7,170.0h642.9q4,0 4,4v28.0q0,4 -4,4h-642.9z"/>
+<text x="349.3" y="195.0" font-size="18" fill="#ffffff" text-anchor="middle" font-weight="700">866</text>
+<text x="772.6" y="195.0" font-size="18" fill="#0b0b0b" text-anchor="middle">2,822</text>
+<text x="1108.6" y="195.0" font-size="17" fill="#0b0b0b" text-anchor="start">합계 3,688</text>
+<text x="236.0" y="252.0" font-size="18" fill="#0b0b0b" text-anchor="end">+ Cost-Benefit GC</text>
+<path fill="#52514e" d="M250.0,228.0h218.4q0,0 0,0v36.0q0,0 -0,0h-218.4z"/>
+<path fill="#e1e0d9" d="M470.4,228.0h625.6q4,0 4,4v28.0q0,4 -4,4h-625.6z"/>
+<text x="359.7" y="253.0" font-size="18" fill="#ffffff" text-anchor="middle" font-weight="700">956</text>
+<text x="784.7" y="253.0" font-size="18" fill="#0b0b0b" text-anchor="middle">2,747</text>
+<text x="1112.0" y="253.0" font-size="17" fill="#0b0b0b" text-anchor="start">합계 3,703</text>
+<text x="60.0" y="352.0" font-size="19" fill="#0b0b0b" text-anchor="start" font-weight="700">IOPS</text>
+<text x="236.0" y="407.0" font-size="18" fill="#0b0b0b" text-anchor="end">baseline</text>
+<path fill="#257de0" d="M250.0,384.0h270.6q4,0 4,4v26.0q0,4 -4,4h-270.6z"/>
+<text x="534.6" y="408.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">13,274</text>
+<text x="611.8" y="407.0" font-size="16" fill="#52514e" text-anchor="start"></text>
+<text x="236.0" y="465.0" font-size="18" fill="#0b0b0b" text-anchor="end">+ 웨어 레벨링</text>
+<path fill="#f47230" d="M250.0,442.0h322.0q4,0 4,4v26.0q0,4 -4,4h-322.0z"/>
+<text x="586.0" y="466.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">15,756</text>
+<text x="663.2" y="465.0" font-size="16" fill="#52514e" text-anchor="start">(+19%)</text>
+<text x="236.0" y="523.0" font-size="18" fill="#0b0b0b" text-anchor="end">+ Cost-Benefit GC</text>
+<path fill="#00b894" d="M250.0,500.0h356.0q4,0 4,4v26.0q0,4 -4,4h-356.0z"/>
+<text x="620.0" y="524.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">17,399</text>
+<text x="697.2" y="523.0" font-size="16" fill="#52514e" text-anchor="start">(+31%)</text>
+<line x1="250.0" y1="374.0" x2="250.0" y2="544.0" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="800.0" y="352.0" font-size="19" fill="#0b0b0b" text-anchor="start" font-weight="700">평균 지연 (ms)</text>
+<path fill="#257de0" d="M800.0,384.0h296.0q4,0 4,4v26.0q0,4 -4,4h-296.0z"/>
+<text x="1110.0" y="408.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">308</text>
+<text x="1153.6" y="407.0" font-size="16" fill="#52514e" text-anchor="start"></text>
+<path fill="#f47230" d="M800.0,442.0h248.7q4,0 4,4v26.0q0,4 -4,4h-248.7z"/>
+<text x="1062.7" y="466.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">259</text>
+<text x="1106.3" y="465.0" font-size="16" fill="#52514e" text-anchor="start">(−16%)</text>
+<path fill="#00b894" d="M800.0,500.0h224.9q4,0 4,4v26.0q0,4 -4,4h-224.9z"/>
+<text x="1038.9" y="524.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">235</text>
+<text x="1082.5" y="523.0" font-size="16" fill="#52514e" text-anchor="start">(−24%)</text>
+<line x1="800.0" y1="374.0" x2="800.0" y2="544.0" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="60.0" y="626.0" font-size="15" fill="#898781" text-anchor="start">서버 실측, zipf:0.99, 1시간 실행. +는 앞 단계에 더한 것, 괄호는 baseline 대비</text>
+</svg>

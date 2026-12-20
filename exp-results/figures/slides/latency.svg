@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" font-family="'Malgun Gothic','Noto Sans KR',sans-serif" role="img" aria-label="쓰기 지연 분포">
+<rect width="1280" height="640" fill="#fcfcfb"/>
+<text x="60.0" y="38.0" font-size="25" fill="#0b0b0b" text-anchor="start" font-weight="700">쓰기 지연 분포</text>
+<rect x="60" y="57" width="22" height="14" rx="3" fill="#257de0"/>
+<text x="90.0" y="70.0" font-size="18" fill="#52514e" text-anchor="start">baseline</text>
+<rect x="205" y="57" width="22" height="14" rx="3" fill="#f47230"/>
+<text x="234.6" y="70.0" font-size="18" fill="#52514e" text-anchor="start">분리 + 빈도 판별 + 웨어 레벨링</text>
+<rect x="547" y="57" width="22" height="14" rx="3" fill="#00b894"/>
+<text x="577.3" y="70.0" font-size="18" fill="#52514e" text-anchor="start">+ Cost-Benefit GC</text>
+<text x="190.0" y="156.0" font-size="19" fill="#0b0b0b" text-anchor="end" font-weight="700">중앙값 (p50)</text>
+<path fill="#257de0" d="M210.0,100.0h203.5q4,0 4,4v23.0q0,4 -4,4h-203.5z"/>
+<text x="427.5" y="122.0" font-size="18" fill="#0b0b0b" text-anchor="start" font-weight="700">261ms</text>
+<path fill="#f47230" d="M210.0,134.0h178.5q4,0 4,4v23.0q0,4 -4,4h-178.5z"/>
+<text x="402.5" y="156.0" font-size="18" fill="#0b0b0b" text-anchor="start" font-weight="700">230ms</text>
+<path fill="#00b894" d="M210.0,168.0h155.2q4,0 4,4v23.0q0,4 -4,4h-155.2z"/>
+<text x="379.2" y="190.0" font-size="18" fill="#0b0b0b" text-anchor="start" font-weight="700">200ms</text>
+<text x="190.0" y="282.0" font-size="19" fill="#0b0b0b" text-anchor="end" font-weight="700">p90</text>
+<path fill="#257de0" d="M210.0,226.0h466.0q4,0 4,4v23.0q0,4 -4,4h-466.0z"/>
+<text x="690.0" y="248.0" font-size="18" fill="#0b0b0b" text-anchor="start" font-weight="700">591ms</text>
+<path fill="#f47230" d="M210.0,260.0h404.3q4,0 4,4v23.0q0,4 -4,4h-404.3z"/>
+<text x="628.3" y="282.0" font-size="18" fill="#0b0b0b" text-anchor="start" font-weight="700">514ms</text>
+<path fill="#00b894" d="M210.0,294.0h374.3q4,0 4,4v23.0q0,4 -4,4h-374.3z"/>
+<text x="598.3" y="316.0" font-size="18" fill="#0b0b0b" text-anchor="start" font-weight="700">476ms</text>
+<text x="190.0" y="408.0" font-size="19" fill="#0b0b0b" text-anchor="end" font-weight="700">p99</text>
+<path fill="#257de0" d="M210.0,352.0h679.3q4,0 4,4v23.0q0,4 -4,4h-679.3z"/>
+<text x="903.3" y="374.0" font-size="18" fill="#0b0b0b" text-anchor="start" font-weight="700">860ms</text>
+<path fill="#f47230" d="M210.0,386.0h506.0q4,0 4,4v23.0q0,4 -4,4h-506.0z"/>
+<text x="730.0" y="408.0" font-size="18" fill="#0b0b0b" text-anchor="start" font-weight="700">642ms</text>
+<path fill="#00b894" d="M210.0,420.0h546.0q4,0 4,4v23.0q0,4 -4,4h-546.0z"/>
+<text x="770.0" y="442.0" font-size="18" fill="#0b0b0b" text-anchor="start" font-weight="700">692ms</text>
+<text x="190.0" y="534.0" font-size="19" fill="#0b0b0b" text-anchor="end" font-weight="700">p99.9</text>
+<path fill="#257de0" d="M210.0,478.0h896.0q4,0 4,4v23.0q0,4 -4,4h-896.0z"/>
+<text x="1120.0" y="500.0" font-size="18" fill="#0b0b0b" text-anchor="start" font-weight="700">1,132ms</text>
+<path fill="#f47230" d="M210.0,512.0h566.0q4,0 4,4v23.0q0,4 -4,4h-566.0z"/>
+<text x="790.0" y="534.0" font-size="18" fill="#0b0b0b" text-anchor="start" font-weight="700">717ms</text>
+<path fill="#00b894" d="M210.0,546.0h646.0q4,0 4,4v23.0q0,4 -4,4h-646.0z"/>
+<text x="870.0" y="568.0" font-size="18" fill="#0b0b0b" text-anchor="start" font-weight="700">818ms</text>
+<line x1="210.0" y1="92.0" x2="210.0" y2="585.0" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="60.0" y="626.0" font-size="15" fill="#898781" text-anchor="start">서버 실측, zipf:0.99, 1시간 실행, fio 측정. 낮을수록 좋음</text>
+</svg>

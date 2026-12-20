@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" font-family="'Malgun Gothic','Noto Sans KR',sans-serif" role="img" aria-label="hot 기준 횟수를 바꿔도 WAF는 거의 같음">
+<rect width="1280" height="640" fill="#fcfcfb"/>
+<text x="60.0" y="38.0" font-size="25" fill="#0b0b0b" text-anchor="start" font-weight="700">hot 기준 횟수를 바꿔도 WAF는 거의 같음</text>
+<text x="60.0" y="112.0" font-size="19" fill="#0b0b0b" text-anchor="start" font-weight="700">누적 WAF (700GiB)</text>
+<text x="156.0" y="171.0" font-size="18" fill="#0b0b0b" text-anchor="end">baseline</text>
+<path fill="#257de0" d="M170.0,144.0h386.0q4,0 4,4v34.0q0,4 -4,4h-386.0z"/>
+<text x="570.0" y="172.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">4.90</text>
+<text x="624.8" y="171.0" font-size="16" fill="#52514e" text-anchor="start"></text>
+<text x="156.0" y="255.0" font-size="18" fill="#0b0b0b" text-anchor="end">2번</text>
+<path fill="#f9bf9f" d="M170.0,228.0h294.0q4,0 4,4v34.0q0,4 -4,4h-294.0z"/>
+<text x="478.0" y="256.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">3.75</text>
+<text x="532.8" y="255.0" font-size="16" fill="#52514e" text-anchor="start"></text>
+<text x="156.0" y="339.0" font-size="18" fill="#0b0b0b" text-anchor="end">4번</text>
+<path fill="#f47230" d="M170.0,312.0h288.9q4,0 4,4v34.0q0,4 -4,4h-288.9z"/>
+<text x="472.9" y="340.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">3.68</text>
+<text x="527.7" y="339.0" font-size="16" fill="#52514e" text-anchor="start"></text>
+<text x="156.0" y="423.0" font-size="18" fill="#0b0b0b" text-anchor="end">8번</text>
+<path fill="#b04a14" d="M170.0,396.0h290.1q4,0 4,4v34.0q0,4 -4,4h-290.1z"/>
+<text x="474.1" y="424.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">3.70</text>
+<text x="528.9" y="423.0" font-size="16" fill="#52514e" text-anchor="start"></text>
+<text x="156.0" y="507.0" font-size="18" fill="#0b0b0b" text-anchor="end">16번</text>
+<path fill="#6b2a08" d="M170.0,480.0h293.5q4,0 4,4v34.0q0,4 -4,4h-293.5z"/>
+<text x="477.5" y="508.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">3.74</text>
+<text x="532.3" y="507.0" font-size="16" fill="#52514e" text-anchor="start"></text>
+<line x1="170.0" y1="134.0" x2="170.0" y2="532.0" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="730.0" y="112.0" font-size="19" fill="#0b0b0b" text-anchor="start" font-weight="700">hot으로 판단한 쓰기의 비율 (%)</text>
+<text x="786.0" y="171.0" font-size="18" fill="#0b0b0b" text-anchor="end">2번</text>
+<path fill="#f9bf9f" d="M800.0,144.0h296.0q4,0 4,4v34.0q0,4 -4,4h-296.0z"/>
+<text x="1110.0" y="172.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">58</text>
+<text x="1142.4" y="171.0" font-size="16" fill="#52514e" text-anchor="start"></text>
+<text x="786.0" y="255.0" font-size="18" fill="#0b0b0b" text-anchor="end">4번</text>
+<path fill="#f47230" d="M800.0,228.0h237.3q4,0 4,4v34.0q0,4 -4,4h-237.3z"/>
+<text x="1051.3" y="256.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">46</text>
+<text x="1083.7" y="255.0" font-size="16" fill="#52514e" text-anchor="start"></text>
+<text x="786.0" y="339.0" font-size="18" fill="#0b0b0b" text-anchor="end">8번</text>
+<path fill="#b04a14" d="M800.0,312.0h206.2q4,0 4,4v34.0q0,4 -4,4h-206.2z"/>
+<text x="1020.2" y="340.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">40</text>
+<text x="1052.6" y="339.0" font-size="16" fill="#52514e" text-anchor="start"></text>
+<text x="786.0" y="423.0" font-size="18" fill="#0b0b0b" text-anchor="end">16번</text>
+<path fill="#6b2a08" d="M800.0,396.0h180.1q4,0 4,4v34.0q0,4 -4,4h-180.1z"/>
+<text x="994.1" y="424.0" font-size="20" fill="#0b0b0b" text-anchor="start" font-weight="700">35</text>
+<text x="1026.5" y="423.0" font-size="16" fill="#52514e" text-anchor="start"></text>
+<line x1="800.0" y1="134.0" x2="800.0" y2="448.0" stroke="#c3c2b7" stroke-width="1.5"/>
+<text x="60.0" y="626.0" font-size="15" fill="#898781" text-anchor="start">서버 실측, zipf:0.99, 1시간 실행. 2, 4, 8, 16번 = hot으로 판단하는 최근 쓰기 횟수</text>
+</svg>
