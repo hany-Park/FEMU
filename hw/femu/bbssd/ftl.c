@@ -3,6 +3,10 @@
 
 //#define FEMU_DEBUG_FTL
 #define HOT_THRES 4
+// distance from the mean erase count that shifts the threshold
+#define EC_DIFF   2
+// how much it shifts
+#define EC_SHIFT  1
 // OP 25% -> 3 * 16 = 1/4 of 75%
 #define DECAY_PAGES ((uint64_t)ssd->sp.tt_pgs * 3 / 16)
 
@@ -13,6 +17,7 @@ static uint64_t stat_gc_write_pages   = 0;
 static uint64_t stat_gc_count         = 0;
 static uint64_t stat_erase_count      = 0;
 static uint64_t stat_hot_write_pages  = 0;
+static uint64_t stat_ec_flip_pages    = 0;
 
 static void ftl_print_ec_stats(struct ssd *ssd)
 {
@@ -48,6 +53,7 @@ void ftl_print_stats(struct ssd *ssd, const char *title)
     ftl_log("=== FEMU FTL %s ===\n", title);
     ftl_log("host_write_pages : %lu\n", stat_host_write_pages);
     ftl_log("hot_write_pages  : %lu\n", stat_hot_write_pages);
+    ftl_log("ec_flip_pages    : %lu\n", stat_ec_flip_pages);
     ftl_log("gc_write_pages   : %lu\n", stat_gc_write_pages);
     ftl_log("gc_count         : %lu\n", stat_gc_count);
     ftl_log("erase_count      : %lu\n", stat_erase_count);
@@ -922,7 +928,20 @@ static uint64_t ssd_write(struct ssd *ssd, NvmeRequest *req)
         if (ssd->wcnt[lpn] < UINT8_MAX) {
             ssd->wcnt[lpn]++;
         }
-        bool hot = ssd->wcnt[lpn] >= HOT_THRES;
+
+        /* shift the hot threshold by the erase count of the line holding the old data */
+        int thres = HOT_THRES;
+        if (mapped_ppa(&ppa)) {
+            double diff = get_line(ssd, &ppa)->ec - (double)stat_gc_count / ssd->lm.tt_lines;
+            if (diff >= EC_DIFF)
+                thres -= EC_SHIFT;
+            else if (diff <= -EC_DIFF)
+                thres += EC_SHIFT;
+        }
+        bool hot = ssd->wcnt[lpn] >= thres;
+        if (hot != (ssd->wcnt[lpn] >= HOT_THRES))
+            stat_ec_flip_pages++;
+            
         if (mapped_ppa(&ppa)) {
             /* update old page information first */
             mark_page_invalid(ssd, &ppa);
