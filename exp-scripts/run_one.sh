@@ -114,8 +114,10 @@ stop_femu() {
 cleanup() {
     log "shutdown"
     stop_femu
-    # the run script tees QEMU output to build-femu/log, overwritten each run
-    cp "$BUILD/log" "$OUT/femu.log" 2>/dev/null || true
+    # the run script tees QEMU output to build-femu/log, overwritten each run.
+    # Read it from our working directory, which is that folder even if
+    # run_pair.sh has renamed it since.
+    cp ./log "$OUT/femu.log" 2>/dev/null || true
 }
 
 [[ -x $BUILD/qemu-system-x86_64 ]] || { echo "not built: $BUILD" >&2; exit 1; }
